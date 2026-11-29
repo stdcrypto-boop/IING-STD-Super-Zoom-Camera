@@ -72,6 +72,10 @@ final class PhotoProcessing {
  int w=reference.getWidth(),h=reference.getHeight();
  if(w!=candidate.getWidth()||h!=candidate.getHeight()||w<32||h<32||(long)w*h>2000000)return reference;
  int[] a=new int[w*h],b=new int[w*h];reference.getPixels(a,0,w,0,0,w,h);candidate.getPixels(b,0,w,0,0,w,h);
+ // Prefer the sharper exposure as the registration reference, without changing caller ownership.
+ double sa=textureScore(a,w,h),sb=textureScore(b,w,h);
+ if(sb>sa*1.20+2){int[] swap=a;a=b;b=swap;}
+ 
  int bx=0,by=0;double best=Double.MAX_VALUE,second=Double.MAX_VALUE;
  for(int dy=-4;dy<=4;dy++)for(int dx=-4;dx<=4;dx++){
  long error=0;int n=0;for(int y=8;y<h-8;y+=4)for(int x=8;x<w-8;x+=4){error+=Math.abs(luma(a[y*w+x])-luma(b[(y+dy)*w+x+dx]));n++;}
@@ -135,5 +139,13 @@ final class PhotoProcessing {
  for(int i=0;i<n;i++){int p=pixels[i],d=Math.round(estimate[i]-observed[i]);if(observed[i]<24||observed[i]>232)d/=2;pixels[i]=0xff000000|(clamp(((p>>16)&255)+d)<<16)|(clamp(((p>>8)&255)+d)<<8)|clamp((p&255)+d);}
  dst=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);dst.setPixels(pixels,0,w,0,0,w,h);return dst;
  }catch(RuntimeException|OutOfMemoryError e){if(dst!=null)dst.recycle();return src;}
+ }
+ static double textureScore(int[] p,int w,int h){
+ double sum=0;int n=0;
+ for(int y=2;y<h-2;y+=3)for(int x=2;x<w-2;x+=3){
+ int i=y*w+x,v=luma(p[i]);if(v<20||v>235)continue;
+ int gx=luma(p[i+1])-luma(p[i-1]),gy=luma(p[i+w])-luma(p[i-w]);
+ double edge=Math.max(0,Math.sqrt(gx*gx+gy*gy)-10);sum+=Math.min(2500,edge*edge);n++;
+ }return n==0?0:sum/n;
  }
 }
