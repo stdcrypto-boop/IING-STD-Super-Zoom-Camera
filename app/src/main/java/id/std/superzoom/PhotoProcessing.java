@@ -97,4 +97,23 @@ final class PhotoProcessing {
  for(int s=0;s<=16;s+=8)out|=clamp(Math.round(((a>>s)&255)*(1-u)*(1-v)+((b>>s)&255)*u*(1-v)+((c>>s)&255)*(1-u)*v+((d>>s)&255)*u*v))<<s;
  return out;
  }
+ // Bounded local contrast restoration for fine surface texture.
+ static Bitmap restoreDetail(Bitmap src){
+ int w=src.getWidth(),h=src.getHeight();if(w<5||h<5||(long)w*h>2000000)return src;
+ Bitmap dst=null;
+ try{
+ int[] p=new int[w*h],row=new int[w];src.getPixels(p,0,w,0,0,w,h);
+ dst=src.copy(Bitmap.Config.ARGB_8888,true);if(dst==null)return src;
+ for(int y=2;y<h-2;y++){
+ System.arraycopy(p,y*w,row,0,w);
+ for(int x=2;x<w-2;x++){
+ int i=y*w+x,v=luma(p[i]),sum=0,lo=255,hi=0;
+ for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){int n=luma(p[i+dy*w+dx]);sum+=n;lo=Math.min(lo,n);hi=Math.max(hi,n);}
+ int d=v-sum/25;if(hi-lo<18||Math.abs(d)<5||v<24||v>232)continue;
+ int gain=Math.max(-10,Math.min(10,d/3));gain=Math.max(lo-v,Math.min(hi-v,gain));
+ int q=p[i];row[x]=0xff000000|(clamp(((q>>16)&255)+gain)<<16)|(clamp(((q>>8)&255)+gain)<<8)|clamp((q&255)+gain);
+ }dst.setPixels(row,0,w,0,y,w,1);
+ }return dst;
+ }catch(RuntimeException|OutOfMemoryError e){if(dst!=null)dst.recycle();return src;}
+ }
 }
