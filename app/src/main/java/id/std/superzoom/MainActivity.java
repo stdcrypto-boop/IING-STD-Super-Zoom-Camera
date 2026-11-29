@@ -24,7 +24,7 @@ public class MainActivity extends ComponentActivity {
  @Override protected void onPause(){if(motionManager!=null)motionManager.unregisterListener(motionListener);gyroTime=0;resetMotion();super.onPause();}
  @Override public void onCreate(Bundle b){super.onCreate(b);
  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff101010);
- label=new TextView(this);label.setTextColor(0xffffcf70);label.setTextSize(22);label.setGravity(17);label.setText("SUPER ZOOM • 1x");label.setContentDescription("Rasio zoom kamera");root.addView(label); resolutionLabel=new TextView(this);resolutionLabel.setTextColor(0xffcccccc);resolutionLabel.setGravity(17);resolutionLabel.setText("Memeriksa resolusi kamera");root.addView(resolutionLabel);Button res=new Button(this);res.setText("RESOLUSI: MAKSIMUM");root.addView(res);res.setOnClickListener(v->{if(busy||starting||videoMode)return;String[] names={"Maksimum tersedia","12 MP","20 MP","48 MP","108 MP","200 MP"};int[] targets={0,12,20,48,108,200};new android.app.AlertDialog.Builder(this).setTitle("Target resolusi asli").setItems(names,(d,i)->{targetMP=targets[i];highResolution=true;res.setText("RESOLUSI: "+names[i]);start();}).show();});
+ label=new TextView(this);label.setTextColor(0xffffcf70);label.setTextSize(22);label.setGravity(17);label.setText("SUPER ZOOM • 1x");label.setContentDescription("Rasio zoom kamera");root.addView(label); resolutionLabel=new TextView(this);resolutionLabel.setTextColor(0xffcccccc);resolutionLabel.setGravity(17);resolutionLabel.setText("Memeriksa resolusi kamera");root.addView(resolutionLabel);Button res=new Button(this);res.setText("RESOLUSI: MAKSIMUM");root.addView(res);res.setOnLongClickListener(v->{showCameraCapabilities();return true;});res.setOnClickListener(v->{if(busy||starting||videoMode)return;String[] names={"Maksimum tersedia","12 MP","20 MP","48 MP","108 MP","200 MP"};int[] targets={0,12,20,48,108,200};new android.app.AlertDialog.Builder(this).setTitle("Target resolusi asli").setItems(names,(d,i)->{targetMP=targets[i];highResolution=true;res.setText("RESOLUSI: "+names[i]);start();}).show();});
  FrameLayout frame=new FrameLayout(this);frame.setClipChildren(true);view=new PreviewView(this);view.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);view.setKeepScreenOn(true);frame.addView(view,new FrameLayout.LayoutParams(-1,-1));View cross=new View(this){final Paint reticlePaint=new Paint(3);{reticlePaint.setColor(0xaaffcf70);reticlePaint.setStrokeWidth(2);}@Override protected void onDraw(Canvas canvas){Paint p=reticlePaint;float x=getWidth()/2f,y=getHeight()/2f;canvas.drawLine(x-22,y,x-7,y,p);canvas.drawLine(x+7,y,x+22,y,p);canvas.drawLine(x,y-22,x,y-7,p);canvas.drawLine(x,y+7,x,y+22,p);}};frame.addView(cross,new FrameLayout.LayoutParams(-1,-1));root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
  slider=new SeekBar(this);slider.setMax(1000);root.addView(slider);slider.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffffcf70));slider.setThumbTintList(android.content.res.ColorStateList.valueOf(0xffffcf70));
  slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean u){if(u&&!zoomQueued){zoomQueued=true;zoomHandler.postDelayed(zoomTask,32);}}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){zoomHandler.removeCallbacks(zoomTask);zoomQueued=false;apply((float)Math.pow(500,s.getProgress()/1000.0));}});
@@ -84,4 +84,38 @@ public class MainActivity extends ComponentActivity {
  void finishShot(){runOnUiThread(()->{if(isDestroyed())return;busy=false;slider.setEnabled(true);shot.setEnabled(!settling&&!focusing);});}
  @Override protected void onDestroy(){zoomHandler.removeCallbacks(zoomTask);if(recording!=null)recording.stop();super.onDestroy();worker.shutdown();}
  void toast(String s){runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,s,Toast.LENGTH_SHORT).show();});}
+ void showCameraCapabilities(){
+ StringBuilder report=new StringBuilder();
+ try{
+ android.hardware.camera2.CameraManager manager=(android.hardware.camera2.CameraManager)getSystemService(CAMERA_SERVICE);
+ for(String id:manager.getCameraIdList()){
+ var ch=manager.getCameraCharacteristics(id);
+ Integer facing=ch.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING);
+ if(facing==null||facing!=android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK)continue;
+ report.append("Kamera ID ").append(id).append("\n");
+ var sensor=ch.get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
+ if(sensor!=null)report.append("Sensor: ").append(sensor).append("\n");
+ var map=ch.get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+ appendJpegSizes(report,map,"JPEG standar");
+ if(android.os.Build.VERSION.SDK_INT>=31){
+ var maximum=ch.get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION);
+ appendJpegSizes(report,maximum,"JPEG maksimum Camera2");
+ var pixels=ch.get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE_MAXIMUM_RESOLUTION);
+ if(pixels!=null)report.append("Sensor maksimum: ").append(pixels).append("\n");
+ }
+ Float zoomMax=ch.get(android.hardware.camera2.CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM);
+ report.append("Zoom HAL: ").append(zoomMax).append("x\n\n");
+ }
+ }catch(Exception e){report.append("Gagal membaca: ").append(e.getMessage());}
+ if(report.length()==0)report.append("Tidak ada kamera belakang terdeteksi");
+ String result=report.toString();
+ new android.app.AlertDialog.Builder(this).setTitle("Diagnostik sensor Camera2").setMessage(result).setPositiveButton("Tutup",null).setNeutralButton("Salin",(d,w)->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cb!=null)cb.setPrimaryClip(android.content.ClipData.newPlainText("Camera2",result));}).show();
+ }
+ void appendJpegSizes(StringBuilder report,android.hardware.camera2.params.StreamConfigurationMap map,String name){
+ report.append(name).append(": ");
+ android.util.Size[] sizes=map==null?null:map.getOutputSizes(android.graphics.ImageFormat.JPEG);
+ if(sizes==null||sizes.length==0){report.append("Tidak tersedia\n");return;}
+ java.util.Arrays.sort(sizes,(a,b)->Long.compare((long)b.getWidth()*b.getHeight(),(long)a.getWidth()*a.getHeight()));
+ report.append("\n");for(int i=0;i<Math.min(8,sizes.length);i++){var s=sizes[i];report.append(String.format(java.util.Locale.US,"%d × %d (%.1f MP)\n",s.getWidth(),s.getHeight(),(double)s.getWidth()*s.getHeight()/1000000));}
+ }
 }
