@@ -9,7 +9,9 @@ final class NeuralVision {
  static Bitmap enhance(Context context, Bitmap src, float crop) {
  if(crop<=1 || Math.min(src.getWidth(),src.getHeight())<48) return src;
  int w=src.getWidth(),h=src.getHeight();
- if((long)w*h>250000 || Math.max(w,h)>1024) return src;
+ if((long)w*h>1500000 || Math.max(w,h)>2048) return src;
+ long available=Runtime.getRuntime().maxMemory()-Runtime.getRuntime().totalMemory()+Runtime.getRuntime().freeMemory();
+ if(available< (long)w*h*80+24000000L)return src;
  Bitmap output=null;
  try {
  android.os.PowerManager pm=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
