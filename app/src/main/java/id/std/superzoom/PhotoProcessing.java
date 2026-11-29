@@ -78,8 +78,23 @@ final class PhotoProcessing {
  if(n==0)return reference;double score=(double)error/n;if(score<best){second=best;best=score;bx=dx;by=dy;}else second=Math.min(second,score);
  }
  if(best>6||second-best<0.25||Math.abs(bx)==4||Math.abs(by)==4)return reference;
+ // Refine integer registration by minimizing interpolated luminance error.
+ float fx=bx,fy=by;double refined=Double.MAX_VALUE;
+ for(int iy=-2;iy<=2;iy++)for(int ix=-2;ix<=2;ix++){
+ float dx=bx+ix*0.25f,dy=by+iy*0.25f;double error=0;int n=0;
+ for(int y=8;y<h-8;y+=4)for(int x=8;x<w-8;x+=4){error+=Math.abs(luma(a[y*w+x])-luma(sample(b,w,h,x+dx,y+dy)));n++;}
+ if(n>0&&error/n<refined){refined=error/n;fx=dx;fy=dy;}
+ }
+ if(refined>6)return reference;
  Bitmap result=reference.copy(Bitmap.Config.ARGB_8888,true);if(result==null)return reference;
- for(int y=4;y<h-4;y++)for(int x=4;x<w-4;x++){int i=y*w+x,p=a[i],q=b[(y+by)*w+x+bx];if(Math.abs(luma(p)-luma(q))>8||Math.abs(((p>>16)&255)-((q>>16)&255))>16||Math.abs(((p>>8)&255)-((q>>8)&255))>16||Math.abs((p&255)-(q&255))>16)continue;int red=(3*((p>>16)&255)+((q>>16)&255)+2)/4,green=(3*((p>>8)&255)+((q>>8)&255)+2)/4,blue=(3*(p&255)+(q&255)+2)/4;a[i]=(p&0xff000000)|(red<<16)|(green<<8)|blue;}
+ for(int y=4;y<h-4;y++)for(int x=4;x<w-4;x++){int i=y*w+x,p=a[i],q=sample(b,w,h,x+fx,y+fy);if(Math.abs(luma(p)-luma(q))>8||Math.abs(((p>>16)&255)-((q>>16)&255))>16||Math.abs(((p>>8)&255)-((q>>8)&255))>16||Math.abs((p&255)-(q&255))>16)continue;int red=(3*((p>>16)&255)+((q>>16)&255)+2)/4,green=(3*((p>>8)&255)+((q>>8)&255)+2)/4,blue=(3*(p&255)+(q&255)+2)/4;a[i]=(p&0xff000000)|(red<<16)|(green<<8)|blue;}
  result.setPixels(a,0,w,0,0,w,h);return result;
+ }
+ static int sample(int[] p,int w,int h,float x,float y){
+ x=Math.max(0,Math.min(w-1,x));y=Math.max(0,Math.min(h-1,y));
+ int x0=(int)x,y0=(int)y,x1=Math.min(w-1,x0+1),y1=Math.min(h-1,y0+1);
+ float u=x-x0,v=y-y0;int a=p[y0*w+x0],b=p[y0*w+x1],c=p[y1*w+x0],d=p[y1*w+x1],out=0xff000000;
+ for(int s=0;s<=16;s+=8)out|=clamp(Math.round(((a>>s)&255)*(1-u)*(1-v)+((b>>s)&255)*u*(1-v)+((c>>s)&255)*(1-u)*v+((d>>s)&255)*u*v))<<s;
+ return out;
  }
 }
