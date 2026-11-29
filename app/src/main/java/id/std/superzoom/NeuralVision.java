@@ -8,6 +8,21 @@ final class NeuralVision {
  // Contract: float32 NCHW luminance [1,1,224,224] -> [1,1,672,672], normalized 0..1.
  static String status="Belum dijalankan";
  static Bitmap enhance(Context context, Bitmap src, float crop) {
+ if(crop<=1)return enhanceBounded(context,src,crop);
+ long available=Runtime.getRuntime().maxMemory()-Runtime.getRuntime().totalMemory()+Runtime.getRuntime().freeMemory();
+ long budget=Math.min(1500000L,(available-40000000L)/56);
+ if(budget<100000L){status="RAM tidak cukup";return src;}
+ double scale=Math.min(1,Math.min(2048.0/Math.max(src.getWidth(),src.getHeight()),Math.sqrt((double)budget/((long)src.getWidth()*src.getHeight()))));
+ if(scale>=1)return enhanceBounded(context,src,crop);
+ Bitmap reduced=null;
+ try{
+ reduced=Bitmap.createScaledBitmap(src,Math.max(1,(int)(src.getWidth()*scale)),Math.max(1,(int)(src.getHeight()*scale)),true);
+ Bitmap result=enhanceBounded(context,reduced,crop);
+ if(result==reduced)return src;
+ return result;
+ }catch(RuntimeException|OutOfMemoryError e){status="Adaptasi AI gagal";return src;}finally{if(reduced!=null&&reduced!=src)reduced.recycle();}
+ }
+ static Bitmap enhanceBounded(Context context, Bitmap src, float crop) {
  status="Ukuran/zoom tidak memenuhi syarat";if(crop<=1 || Math.min(src.getWidth(),src.getHeight())<48) return src;
  int w=src.getWidth(),h=src.getHeight();
  status="Batas dimensi AI";if((long)w*h>1500000 || Math.max(w,h)>2048) return src;
