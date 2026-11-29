@@ -48,4 +48,19 @@ final class PhotoProcessing {
  }
  return dst;
  }
+ // Conservative registered-frame fusion. Caller retains ownership of inputs.
+ static Bitmap fuse(Bitmap reference,Bitmap candidate){
+ int w=reference.getWidth(),h=reference.getHeight();
+ if(w!=candidate.getWidth()||h!=candidate.getHeight()||w<32||h<32||(long)w*h>2000000)return reference;
+ int[] a=new int[w*h],b=new int[w*h];reference.getPixels(a,0,w,0,0,w,h);candidate.getPixels(b,0,w,0,0,w,h);
+ int bx=0,by=0;double best=Double.MAX_VALUE,second=Double.MAX_VALUE;
+ for(int dy=-4;dy<=4;dy++)for(int dx=-4;dx<=4;dx++){
+ long error=0;int n=0;for(int y=8;y<h-8;y+=4)for(int x=8;x<w-8;x+=4){error+=Math.abs(luma(a[y*w+x])-luma(b[(y+dy)*w+x+dx]));n++;}
+ if(n==0)return reference;double score=(double)error/n;if(score<best){second=best;best=score;bx=dx;by=dy;}else second=Math.min(second,score);
+ }
+ if(best>8||second-best<0.15||Math.abs(bx)==4||Math.abs(by)==4)return reference;
+ Bitmap result=reference.copy(Bitmap.Config.ARGB_8888,true);if(result==null)return reference;
+ for(int y=4;y<h-4;y++)for(int x=4;x<w-4;x++){int i=y*w+x,p=a[i],q=b[(y+by)*w+x+bx];if(Math.abs(luma(p)-luma(q))>12)continue;int red=(3*((p>>16)&255)+((q>>16)&255)+2)/4,green=(3*((p>>8)&255)+((q>>8)&255)+2)/4,blue=(3*(p&255)+(q&255)+2)/4;a[i]=(p&0xff000000)|(red<<16)|(green<<8)|blue;}
+ result.setPixels(a,0,w,0,0,w,h);return result;
+ }
 }
