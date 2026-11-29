@@ -3,3 +3,22 @@ android { namespace 'id.std.superzoom'; compileSdk 35
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  defaultConfig { applicationId 'id.std.superzoom'; minSdk 29; targetSdk 34; versionCode 1; versionName '0.1' } }
 dependencies { implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.20.0'; implementation 'androidx.camera:camera-video:1.4.2'; implementation 'androidx.camera:camera-camera2:1.4.2'; implementation 'androidx.camera:camera-lifecycle:1.4.2'; implementation 'androidx.camera:camera-view:1.4.2'; implementation 'androidx.activity:activity:1.9.3' }
+def srAssets = layout.buildDirectory.dir("generated/srAssets")
+tasks.register("prepareSuperResolution") {
+ outputs.dir(srAssets)
+ doLast {
+  def dest = srAssets.get().file("super_resolution.onnx").asFile
+  dest.parentFile.mkdirs()
+  def tmp = new File(dest.parentFile, "model.tmp")
+  def connection = new URL("https://media.githubusercontent.com/media/onnx/models/main/validated/vision/super_resolution/sub_pixel_cnn_2016/model/super-resolution-10.onnx").openConnection()
+  connection.connectTimeout = 30000
+  connection.readTimeout = 60000
+  try {
+   connection.inputStream.withCloseable { input -> tmp.withOutputStream { out -> input.transferTo(out) } }
+   if(tmp.length() < 10000 || tmp.length() > 16000000) throw new GradleException("Unexpected SR model size")
+   java.nio.file.Files.move(tmp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+  } finally { tmp.delete() }
+ }
+}
+android.sourceSets.main.assets.srcDir(srAssets)
+tasks.named("preBuild").configure { dependsOn("prepareSuperResolution") }
