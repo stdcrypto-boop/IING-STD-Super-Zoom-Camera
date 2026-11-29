@@ -15,7 +15,7 @@ import androidx.core.content.ContextCompat;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends ComponentActivity {
- PreviewView view; Camera camera; ImageCapture capture; TextView label; SeekBar slider; float zoom=1, extra=1; boolean busy=false, settling=false; int zoomGeneration=0; int mode=0; boolean torch=false; boolean starting=false; Button shot; final java.util.concurrent.ExecutorService worker=Executors.newSingleThreadExecutor();
+ PreviewView view; androidx.camera.core.Camera camera; ImageCapture capture; TextView label; SeekBar slider; float zoom=1, extra=1; boolean busy=false, settling=false; int zoomGeneration=0; int mode=0; boolean torch=false; boolean starting=false; Button shot; final java.util.concurrent.ExecutorService worker=Executors.newSingleThreadExecutor();
  @Override public void onCreate(Bundle b){super.onCreate(b);
  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff101010);
  label=new TextView(this);label.setTextColor(0xffffcf70);label.setTextSize(22);label.setGravity(17);label.setText("SUPER ZOOM • 1x");root.addView(label);
