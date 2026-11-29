@@ -116,4 +116,24 @@ final class PhotoProcessing {
  }return dst;
  }catch(RuntimeException|OutOfMemoryError e){if(dst!=null)dst.recycle();return src;}
  }
+ // Regularized iterative inverse of a mild cross-shaped blur kernel.
+ static Bitmap deblur(Bitmap src){
+ int w=src.getWidth(),h=src.getHeight(),n=w*h;
+ if(w<5||h<5||(long)w*h>500000)return src;
+ Bitmap dst=null;
+ try{
+ int[] pixels=new int[n];src.getPixels(pixels,0,w,0,0,w,h);
+ float[] observed=new float[n],estimate=new float[n],next=new float[n];
+ for(int i=0;i<n;i++)observed[i]=estimate[i]=next[i]=luma(pixels[i]);
+ for(int k=0;k<3;k++){
+ for(int y=1;y<h-1;y++)for(int x=1;x<w-1;x++){
+ int i=y*w+x;float v=estimate[i],blur=.6f*v+.1f*(estimate[i-1]+estimate[i+1]+estimate[i-w]+estimate[i+w]);
+ float residual=observed[i]-blur;
+ next[i]=Math.max(0,Math.min(255,Math.max(observed[i]-12,Math.min(observed[i]+12,v+.65f*residual-.15f*(v-observed[i])))));
+ }float[] swap=estimate;estimate=next;next=swap;
+ }
+ for(int i=0;i<n;i++){int p=pixels[i],d=Math.round(estimate[i]-observed[i]);if(observed[i]<24||observed[i]>232)d/=2;pixels[i]=0xff000000|(clamp(((p>>16)&255)+d)<<16)|(clamp(((p>>8)&255)+d)<<8)|clamp((p&255)+d);}
+ dst=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);dst.setPixels(pixels,0,w,0,0,w,h);return dst;
+ }catch(RuntimeException|OutOfMemoryError e){if(dst!=null)dst.recycle();return src;}
+ }
 }
