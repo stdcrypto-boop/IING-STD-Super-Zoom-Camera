@@ -12,7 +12,7 @@ final class NeuralVision {
  int w=src.getWidth(),h=src.getHeight();
  status="Batas dimensi AI";if((long)w*h>1500000 || Math.max(w,h)>2048) return src;
  long available=Runtime.getRuntime().maxMemory()-Runtime.getRuntime().totalMemory()+Runtime.getRuntime().freeMemory();
- status="RAM tersedia "+(available/1000000)+" MB";if(available< (long)w*h*80+24000000L)return src;
+ status="RAM tersedia "+(available/1000000)+" MB";if(available< (long)w*h*48+32000000L)return src;
  Bitmap output=null;
  try {
  android.os.PowerManager pm=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
@@ -22,13 +22,15 @@ final class NeuralVision {
  byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){if(bytes.size()+n>16000000)return src;bytes.write(buffer,0,n);}model=bytes.toByteArray();}
  status="Memulai ONNX";OrtEnvironment env=OrtEnvironment.getEnvironment();
  try(OrtSession.SessionOptions opts=new OrtSession.SessionOptions()){
+ opts.setInterOpNumThreads(1);
  opts.setIntraOpNumThreads(pm!=null&&pm.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_MODERATE?1:2);
  try(OrtSession session=env.createSession(model,opts)){
  if(session.getInputNames().size()!=1)return src;
  String name=session.getInputNames().iterator().next();
  int[] pixels=new int[w*h];src.getPixels(pixels,0,w,0,0,w,h);
- Bitmap scaled=Bitmap.createScaledBitmap(src,w*3,h*3,true);
- try{output=scaled.copy(Bitmap.Config.ARGB_8888,true);}finally{if(scaled!=src)scaled.recycle();}
+ output=Bitmap.createBitmap(w*3,h*3,Bitmap.Config.ARGB_8888);
+ android.graphics.Canvas canvas=new android.graphics.Canvas(output);
+ canvas.drawBitmap(src,null,new android.graphics.Rect(0,0,w*3,h*3),new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
  if(output==null)return src;
  int[] row=new int[w*3];float[] tile=new float[224*224];
  for(int ty=0;ty<h;ty+=208)for(int tx=0;tx<w;tx+=208){
