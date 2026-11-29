@@ -9,8 +9,11 @@ final class NeuralVision {
  static String status="Belum dijalankan";
  static Bitmap enhance(Context context, Bitmap src, float crop) {
  if(crop<=1)return enhanceBounded(context,src,crop);
+ android.os.PowerManager thermal=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
+ int heat=thermal==null?0:thermal.getCurrentThermalStatus();
+ if(heat>=android.os.PowerManager.THERMAL_STATUS_SEVERE){status="Suhu tinggi ("+heat+")";return src;}
  long available=Runtime.getRuntime().maxMemory()-Runtime.getRuntime().totalMemory()+Runtime.getRuntime().freeMemory();
- long budget=Math.min(1500000L,(available-40000000L)/56);
+ long budget=Math.min(heat>=android.os.PowerManager.THERMAL_STATUS_MODERATE?350000L:1500000L,(available-40000000L)/56);
  if(budget<100000L){status="RAM tidak cukup";return src;}
  double scale=Math.min(1,Math.min(2048.0/Math.max(src.getWidth(),src.getHeight()),Math.sqrt((double)budget/((long)src.getWidth()*src.getHeight()))));
  if(scale>=1)return enhanceBounded(context,src,crop);
@@ -19,6 +22,7 @@ final class NeuralVision {
  reduced=Bitmap.createScaledBitmap(src,Math.max(1,(int)(src.getWidth()*scale)),Math.max(1,(int)(src.getHeight()*scale)),true);
  Bitmap result=enhanceBounded(context,reduced,crop);
  if(result==reduced)return src;
+ if((long)result.getWidth()*result.getHeight()<(long)src.getWidth()*src.getHeight()){result.recycle();status="AI adaptif terlalu kecil";return src;}
  return result;
  }catch(RuntimeException|OutOfMemoryError e){status="Adaptasi AI gagal";return src;}finally{if(reduced!=null&&reduced!=src)reduced.recycle();}
  }
