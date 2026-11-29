@@ -16,13 +16,13 @@ final class NeuralVision {
  Bitmap output=null;
  try {
  android.os.PowerManager pm=(android.os.PowerManager)context.getSystemService(Context.POWER_SERVICE);
- status="Suhu tinggi";if(pm!=null && pm.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_MODERATE)return src;
+ status="Suhu tinggi ("+(pm==null?0:pm.getCurrentThermalStatus())+")";if(pm!=null && pm.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_SEVERE)return src;
  status="Membaca model";byte[] model;
  try(java.io.InputStream in=context.getAssets().open("super_resolution.onnx");java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream()){
  byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){if(bytes.size()+n>16000000)return src;bytes.write(buffer,0,n);}model=bytes.toByteArray();}
  status="Memulai ONNX";OrtEnvironment env=OrtEnvironment.getEnvironment();
  try(OrtSession.SessionOptions opts=new OrtSession.SessionOptions()){
- opts.setIntraOpNumThreads(2);
+ opts.setIntraOpNumThreads(pm!=null&&pm.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_MODERATE?1:2);
  try(OrtSession session=env.createSession(model,opts)){
  if(session.getInputNames().size()!=1)return src;
  String name=session.getInputNames().iterator().next();
@@ -32,7 +32,7 @@ final class NeuralVision {
  if(output==null)return src;
  int[] row=new int[w*3];float[] tile=new float[224*224];
  for(int ty=0;ty<h;ty+=208)for(int tx=0;tx<w;tx+=208){
- if(pm!=null&&pm.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_MODERATE)throw new IllegalStateException("Thermal limit");
+ if(pm!=null&&pm.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_SEVERE)throw new IllegalStateException("Suhu meningkat, AI dihentikan");
  for(int y=0;y<224;y++)for(int x=0;x<224;x++){int p=pixels[Math.max(0,Math.min(h-1,ty+y-8))*w+Math.max(0,Math.min(w-1,tx+x-8))];tile[y*224+x]=PhotoProcessing.luma(p)/255f;}
  try(OnnxTensor tensor=OnnxTensor.createTensor(env,FloatBuffer.wrap(tile),new long[]{1,1,224,224});OrtSession.Result result=session.run(Collections.singletonMap(name,tensor))){
  Object value=result.get(0).getValue();if(!(value instanceof float[][][][]))throw new IllegalStateException("Unexpected output");
