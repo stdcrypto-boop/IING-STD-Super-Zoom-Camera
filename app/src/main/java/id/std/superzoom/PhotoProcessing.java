@@ -3,12 +3,31 @@ import android.graphics.Bitmap;
 final class PhotoProcessing {
  static final int[] GAMMA=new int[256];
  static {for(int i=0;i<256;i++)GAMMA[i]=(int)Math.round(255*Math.pow(i/255.0,0.88));}
+ // Offline edge-directed reconstruction, not a trained neural network.
  static Bitmap upscale(Bitmap src,float crop){
  if(!Float.isFinite(crop)||crop<=1)return src;
  int w=src.getWidth(),h=src.getHeight();
- float factor=Math.min(2f,Math.min(1920f/Math.max(w,h),(float)Math.sqrt(3000000.0/((long)w*h))));
- if(factor<=1.05f||Math.min(w,h)<48)return src;
- return Bitmap.createScaledBitmap(src,Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor)),true);
+ if(Math.min(w,h)<48||(long)w*h>1500000L)return src;
+ int scale=(long)w*h*16<=3000000L?4:2;
+ if((long)w*h*scale*scale>6000000L)return src;
+ int ow=w*scale,oh=h*scale;
+ Bitmap dst=null;
+ try{
+ int[] input=new int[w*h],row=new int[ow];src.getPixels(input,0,w,0,0,w,h);
+ dst=Bitmap.createBitmap(ow,oh,Bitmap.Config.ARGB_8888);
+ for(int y=0;y<oh;y++){
+ float sy=Math.max(0,Math.min(h-1,(y+0.5f)/scale-0.5f));int y0=(int)sy,y1=Math.min(h-1,y0+1);float fy=sy-y0;
+ for(int x=0;x<ow;x++){
+ float sx=Math.max(0,Math.min(w-1,(x+0.5f)/scale-0.5f));int x0=(int)sx,x1=Math.min(w-1,x0+1);float fx=sx-x0;
+ int a=input[y0*w+x0],b=input[y0*w+x1],c=input[y1*w+x0],d=input[y1*w+x1];
+ float wa=(1-fx)*(1-fy),wb=fx*(1-fy),wc=(1-fx)*fy,wd=fx*fy;
+ int horizontal=Math.abs(luma(a)-luma(b))+Math.abs(luma(c)-luma(d)),vertical=Math.abs(luma(a)-luma(c))+Math.abs(luma(b)-luma(d));
+ if(horizontal>vertical*2+24){float t=fx<0.5f?fx*0.7f:1-(1-fx)*0.7f;wa=(1-t)*(1-fy);wb=t*(1-fy);wc=(1-t)*fy;wd=t*fy;}
+ else if(vertical>horizontal*2+24){float t=fy<0.5f?fy*0.7f:1-(1-fy)*0.7f;wa=(1-fx)*(1-t);wb=fx*(1-t);wc=(1-fx)*t;wd=fx*t;}
+ int p=0xff000000;for(int shift=0;shift<=16;shift+=8)p|=clamp(Math.round(((a>>shift)&255)*wa+((b>>shift)&255)*wb+((c>>shift)&255)*wc+((d>>shift)&255)*wd))<<shift;row[x]=p;
+ }dst.setPixels(row,0,ow,0,y,ow,1);
+ }return dst;
+ }catch(RuntimeException|OutOfMemoryError e){if(dst!=null)dst.recycle();return src;}
  }
  static int luma(int p){return (77*((p>>16)&255)+150*((p>>8)&255)+29*(p&255))>>8;}
  static int clamp(int n){return Math.max(0,Math.min(255,n));}
