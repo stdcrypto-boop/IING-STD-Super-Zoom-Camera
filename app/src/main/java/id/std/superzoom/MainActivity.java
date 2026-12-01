@@ -22,6 +22,8 @@ import androidx.camera.core.resolutionselector.*;
 
 @ExperimentalCamera2Interop
 public class MainActivity extends ComponentActivity {
+ private volatile String captureDiagnostics="";
+ private volatile int sessionGeneration;
  private final java.util.Map<Float,Button> presets=new java.util.LinkedHashMap<>();
  private CameraSelector selector=CameraSelector.DEFAULT_BACK_CAMERA;
  private String stabilization="Otomatis";
@@ -34,26 +36,26 @@ public class MainActivity extends ComponentActivity {
  slider=new SeekBar(this);slider.setMax(ZoomPolicy.STEPS);root.addView(slider);slider.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffffcf70));slider.setThumbTintList(android.content.res.ColorStateList.valueOf(0xffffcf70));
  slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar bar,int progress,boolean user){
-     if(user)queueZoom(ZoomPolicy.ratio(progress,minZoom,maxZoom));
+     if(user)queueZoom(ZoomPolicy.ratio(progress,minZoom,ZoomPolicy.DISPLAY_MAX));
    }
    public void onStartTrackingTouch(SeekBar bar){}
    public void onStopTrackingTouch(SeekBar bar){flushZoom();}
  });
  HorizontalScrollView scroll=new HorizontalScrollView(this);
  LinearLayout buttons=new LinearLayout(this);
- for(float preset:new float[]{0.5f,1,2,3,5,8}){
+ for(float preset:new float[]{1,2,3,5,8,10,15,20,30,50}){
    Button button=new Button(this);
-   button.setText((preset==0.5f?"0,5":Integer.toString((int)preset))+"×");
+   button.setText(Integer.toString((int)preset)+"×");
    button.setOnClickListener(v->{queueZoom(preset);flushZoom();});
    buttons.addView(button);
    presets.put(preset,button);
  }
  scroll.addView(buttons); root.addView(scroll);
 
- TextView hint=new TextView(this);hint.setText("Zoom kamera • tanpa pembesaran tambahan");settings.addView(hint);
+ TextView hint=new TextView(this);hint.setText("Zoom Camera2 berlaku pada foto dan video. Zoom digital tambahan hanya untuk membidik di preview.");settings.addView(hint);
  Button lenses=new Button(this);lenses.setText("PILIH KAMERA");
  lenses.setOnClickListener(v->chooseCamera());settings.addView(lenses);
- LinearLayout modes=new LinearLayout(this); String[] names={"Normal","Siang","Malam","Bulan"}; for(int i=0;i<names.length;i++){final int selected=i;Button m=new Button(this);m.setText(names[i]);m.setTextSize(11);modes.addView(m,new LinearLayout.LayoutParams(0,-2,1));m.setOnClickListener(v->{if(!busy&&!starting&&recording==null){mode=selected;toast("Mode "+names[selected]);exposure();}});}settings.addView(modes); Button steady=new Button(this);steady.setText("STABILISASI HARDWARE OTOMATIS");settings.addView(steady);steady.setOnClickListener(v->showCameraCapabilities()); Button lock=new Button(this);focusButton=lock;lock.setText("KUNCI FOKUS JAUH");settings.addView(lock); Button infinity=new Button(this);infinityButton=infinity;infinity.setText("FOKUS INFINITY");settings.addView(infinity);infinity.setOnClickListener(v->infinityFocus(infinity));lock.setOnClickListener(v->{if(camera==null||busy||starting||settling||infinityActive)return;focusLocked=!focusLocked;lock.setText(focusLocked?"BUKA KUNCI FOKUS":"KUNCI FOKUS JAUH");if(focusLocked)focusAt(view.getWidth()/2f,view.getHeight()/2f);else{focusGeneration++;focusing=false;camera.getCameraControl().cancelFocusAndMetering();shot.setEnabled(!settling&&!busy);}}); Button light=new Button(this);light.setText("Lampu");settings.addView(light); Button locate=new Button(this);locate.setText("TAHAN UNTUK CARI OBJEK");settings.addView(locate);locate.setOnTouchListener(new View.OnTouchListener(){float saved=1;public boolean onTouch(View v,MotionEvent e){if(e.getAction()==MotionEvent.ACTION_DOWN){if(busy||starting||settling||recording!=null)return false;saved=zoom;apply(1);return true;}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){apply(saved);return true;}return true;}});light.setOnClickListener(v->{if(camera!=null&&camera.getCameraInfo().hasFlashUnit()){torch=!torch;camera.getCameraControl().enableTorch(torch);light.setText(torch?"Lampu ON":"Lampu OFF");}else toast("Lampu tidak tersedia");});
+ LinearLayout modes=new LinearLayout(this); String[] names={"Normal","Siang","Malam","Bulan"}; for(int i=0;i<names.length;i++){final int selected=i;Button m=new Button(this);m.setText(names[i]);m.setTextSize(11);modes.addView(m,new LinearLayout.LayoutParams(0,-2,1));m.setOnClickListener(v->{if(!busy&&!starting&&recording==null){mode=selected;toast("Mode "+names[selected]);exposure();}});}settings.addView(modes); Button steady=new Button(this);steady.setText("STABILISASI HARDWARE OTOMATIS");settings.addView(steady);steady.setOnClickListener(v->showCameraCapabilities()); Button lock=new Button(this);focusButton=lock;lock.setText("KUNCI FOKUS JAUH");settings.addView(lock); Button infinity=new Button(this);infinityButton=infinity;infinity.setText("FOKUS INFINITY");settings.addView(infinity);infinity.setOnClickListener(v->infinityFocus(infinity));lock.setOnClickListener(v->{if(camera==null||busy||starting||settling||infinityActive)return;focusLocked=!focusLocked;lock.setText(focusLocked?"BUKA KUNCI FOKUS":"KUNCI FOKUS JAUH");if(focusLocked)focusAt(view.getWidth()/2f,view.getHeight()/2f);else{focusGeneration++;focusing=false;camera.getCameraControl().cancelFocusAndMetering();shot.setEnabled(!settling&&!busy);}}); Button light=new Button(this);light.setText("Lampu");settings.addView(light); Button locate=new Button(this);locate.setText("TAHAN UNTUK CARI OBJEK");settings.addView(locate);locate.setOnTouchListener(new View.OnTouchListener(){float saved=1;public boolean onTouch(View v,MotionEvent e){if(e.getAction()==MotionEvent.ACTION_DOWN){if(busy||starting||settling||recording!=null)return false;saved=zoom;queueZoom(1);flushZoom();return true;}if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){queueZoom(saved);flushZoom();return true;}return true;}});light.setOnClickListener(v->{if(camera!=null&&camera.getCameraInfo().hasFlashUnit()){torch=!torch;camera.getCameraControl().enableTorch(torch);light.setText(torch?"Lampu ON":"Lampu OFF");}else toast("Lampu tidak tersedia");});
  shot=new Button(this);shot.setEnabled(false);shot.setText("● AMBIL FOTO");shot.setTextColor(0xff302000);shot.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffcf70));Button settingsButton=new Button(this);settingsButton.setText("⚙ PENGATURAN KAMERA");root.addView(settingsButton);settingsButton.setOnClickListener(v->{android.widget.ScrollView panel=new android.widget.ScrollView(this);if(settings.getParent()!=null)((android.view.ViewGroup)settings.getParent()).removeView(settings);panel.addView(settings);android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Kontrol kamera").setView(panel).setPositiveButton("Selesai",null).create();dialog.setOnDismissListener(d->panel.removeView(settings));dialog.show();});root.addView(shot);recordButton=new Button(this);recordButton.setText("MODE VIDEO");root.addView(recordButton);recordButton.setOnClickListener(v->toggleVideo());shot.setOnClickListener(v->shoot());
  final ScaleGestureDetector pinch=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
    @Override public boolean onScaleBegin(ScaleGestureDetector d){return camera!=null&&!busy&&!starting;}
@@ -63,7 +65,7 @@ public class MainActivity extends ComponentActivity {
    }
    @Override public void onScaleEnd(ScaleGestureDetector d){flushZoom();}
  });
- cross.setOnTouchListener(new View.OnTouchListener(){boolean multi;float downX,downY;public boolean onTouch(View v,MotionEvent e){int action=e.getActionMasked();if(action==MotionEvent.ACTION_DOWN){multi=false;downX=e.getX();downY=e.getY();}if(e.getPointerCount()>1)multi=true;pinch.onTouchEvent(e);if(action==MotionEvent.ACTION_UP&&!multi&&camera!=null&&!busy&&!focusLocked&&!starting&&Math.hypot(e.getX()-downX,e.getY()-downY)<ViewConfiguration.get(MainActivity.this).getScaledTouchSlop()){focusAt(e.getX(),e.getY());}return true;}});
+ cross.setOnTouchListener(new View.OnTouchListener(){boolean multi;float downX,downY;public boolean onTouch(View v,MotionEvent e){int action=e.getActionMasked();if(action==MotionEvent.ACTION_DOWN){multi=false;downX=e.getX();downY=e.getY();}if(e.getPointerCount()>1)multi=true;pinch.onTouchEvent(e);if(action==MotionEvent.ACTION_UP&&!multi&&camera!=null&&!busy&&!focusLocked&&!starting&&Math.hypot(e.getX()-downX,e.getY()-downY)<ViewConfiguration.get(MainActivity.this).getScaledTouchSlop()){focusAt(ZoomPolicy.sourceCoordinate(e.getX(),view.getWidth(),view.getScaleX()),ZoomPolicy.sourceCoordinate(e.getY(),view.getHeight(),view.getScaleY()));}return true;}});
 
  setContentView(root);if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)view.post(this::start);else requestPermissions(new String[]{Manifest.permission.CAMERA,Manifest.permission.RECORD_AUDIO},1);
  }
@@ -95,6 +97,8 @@ public class MainActivity extends ComponentActivity {
  }
 
  private void bindCamera(boolean fallback){
+   int session=++sessionGeneration;
+   captureDiagnostics="";
    cameraProvider.unbindAll();
    camera=null;torch=false;
    Camera2CameraInfo info=Camera2CameraInfo.from(cameraProvider.getCameraInfo(selector));
@@ -102,7 +106,8 @@ public class MainActivity extends ComponentActivity {
        AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY;
    Preview.Builder previewBuilder=new Preview.Builder();
    if(!fallback){
-     Size target=videoMode?new Size(1920,1080):new Size(1440,1080);
+     boolean warm=thermalStatus()>=PowerManager.THERMAL_STATUS_MODERATE;
+     Size target=videoMode?new Size(1920,1080):warm?new Size(1440,1080):new Size(1920,1440);
      previewBuilder.setResolutionSelector(new ResolutionSelector.Builder()
          .setAspectRatioStrategy(aspect)
          .setResolutionStrategy(new ResolutionStrategy(target,ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
@@ -111,6 +116,25 @@ public class MainActivity extends ComponentActivity {
    int[] eis=info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES);
    int[] ois=info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION);
    Camera2Interop.Extender<Preview> interop=new Camera2Interop.Extender<>(previewBuilder);
+   interop.setSessionCaptureCallback(new android.hardware.camera2.CameraCaptureSession.CaptureCallback(){
+     @Override public void onCaptureCompleted(android.hardware.camera2.CameraCaptureSession source,
+         CaptureRequest request, android.hardware.camera2.TotalCaptureResult result){
+       if(session!=sessionGeneration||result.getFrameNumber()%30!=0)return;
+       var crop=result.get(android.hardware.camera2.CaptureResult.SCALER_CROP_REGION);
+       var iso=result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY);
+       var shutter=result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME);
+       var focus=result.get(android.hardware.camera2.CaptureResult.CONTROL_AF_STATE);
+       var ae=result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_STATE);
+       var nr=result.get(android.hardware.camera2.CaptureResult.NOISE_REDUCTION_MODE);
+       var oisMode=result.get(android.hardware.camera2.CaptureResult.LENS_OPTICAL_STABILIZATION_MODE);
+       var eisMode=result.get(android.hardware.camera2.CaptureResult.CONTROL_VIDEO_STABILIZATION_MODE);
+       String zoomRatio=android.os.Build.VERSION.SDK_INT>=30?
+           String.valueOf(result.get(android.hardware.camera2.CaptureResult.CONTROL_ZOOM_RATIO)):"—";
+       captureDiagnostics="Zoom hasil HAL: "+zoomRatio+" · Crop: "+crop+"\n"+
+           "AF: "+focus+" · AE: "+ae+" · ISO: "+iso+" · Eksposur (ns): "+shutter+"\n"+
+           "NR: "+nr+" · OIS: "+oisMode+" · EIS: "+eisMode;
+     }
+   });
    stabilization="Bawaan kamera";
    if(!fallback){
      if(videoMode&&supports(eis,CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION)){
@@ -164,7 +188,7 @@ public class MainActivity extends ComponentActivity {
    minZoom=state==null?1f:state.getMinZoomRatio();
    maxZoom=state==null?1f:ZoomPolicy.upper(minZoom,state.getMaxZoomRatio());
    appliedNative=state==null?1f:state.getZoomRatio();
-   zoom=ZoomPolicy.clamp(zoom,minZoom,maxZoom);
+   zoom=ZoomPolicy.clamp(zoom,minZoom,ZoomPolicy.DISPLAY_MAX);
    renderZoom();
    ResolutionInfo previewResolution=preview.getResolutionInfo();
    String output=videoMode?"Mode video":"Foto "+dimension(capture.getResolutionInfo());
@@ -205,8 +229,8 @@ public class MainActivity extends ComponentActivity {
 
  private void queueZoom(float ratio){
    if(busy||starting||camera==null)return;
-   zoom=ZoomPolicy.clamp(ratio,minZoom,maxZoom);
-   slider.setProgress(ZoomPolicy.progress(zoom,minZoom,maxZoom));
+   zoom=ZoomPolicy.clamp(ratio,minZoom,ZoomPolicy.DISPLAY_MAX);
+   slider.setProgress(ZoomPolicy.progress(zoom,minZoom,ZoomPolicy.DISPLAY_MAX));
    if(!zoomQueued){zoomQueued=true;zoomHandler.postDelayed(zoomTask,32);}
    refreshControls();
  }
@@ -216,21 +240,28 @@ public class MainActivity extends ComponentActivity {
  }
 
  private void renderZoom(){
-   slider.setProgress(ZoomPolicy.progress(zoom,minZoom,maxZoom));
-   label.setText(String.format(java.util.Locale.US,"SUPER ZOOM • %.2f×",appliedNative));
+   slider.setProgress(ZoomPolicy.progress(zoom,minZoom,ZoomPolicy.DISPLAY_MAX));
+   float scale=ZoomPolicy.extraScale(zoom,appliedNative,maxZoom);
+   if(view.getScaleX()!=scale){
+     view.setScaleX(scale);
+     view.setScaleY(scale);
+   }
+   label.setText(scale>1f?
+       String.format(java.util.Locale.US,"%.1f× · DIGITAL PREVIEW (HAL %.1f×)",appliedNative*scale,appliedNative):
+       String.format(java.util.Locale.US,"%.1f× · CAMERA2",appliedNative));
  }
 
  private void refreshControls(){
    boolean ready=camera!=null&&!starting;
    shot.setEnabled(ready&&!busy&&!settling&&!zoomQueued&&!focusing&&recording==null);
    recordButton.setEnabled(ready&&!busy);
-   slider.setEnabled(ready&&!busy&&minZoom<maxZoom);
-   presets.forEach((value,button)->button.setEnabled(ready&&!busy&&value>=minZoom&&value<=maxZoom));
+   slider.setEnabled(ready&&!busy);
+   presets.forEach((value,button)->button.setEnabled(ready&&!busy&&value>=minZoom));
  }
 
  private void apply(float ratio){
    if(busy||starting||camera==null||settling)return;
-   float target=ZoomPolicy.clamp(ratio,minZoom,maxZoom);
+   float target=ZoomPolicy.halTarget(ratio,minZoom,maxZoom);
    if(Math.abs(target-appliedNative)<0.001f){renderZoom();refreshControls();return;}
    settling=true;
    refreshControls();
@@ -245,19 +276,19 @@ public class MainActivity extends ComponentActivity {
      }catch(Exception failure){
        ZoomState actual=camera.getCameraInfo().getZoomState().getValue();
        if(actual!=null)appliedNative=actual.getZoomRatio();
-       if(Math.abs(target-zoom)<0.001f){
+       if(Math.abs(target-ZoomPolicy.halTarget(zoom,minZoom,maxZoom))<0.001f){
          zoom=appliedNative;renderZoom();refreshControls();return;
        }
      }
      renderZoom();
-     if(!zoomQueued&&Math.abs(target-zoom)>=0.001f)apply(zoom);
+     if(!zoomQueued&&Math.abs(target-ZoomPolicy.halTarget(zoom,minZoom,maxZoom))>=0.001f)apply(zoom);
      else refreshControls();
    },ContextCompat.getMainExecutor(this));
  }
  boolean infinityActive=false; Button infinityButton;
  @androidx.camera.camera2.interop.ExperimentalCamera2Interop
  void infinityFocus(Button button){if(camera==null||busy||starting||settling||recording!=null||focusing)return;try{var info=androidx.camera.camera2.interop.Camera2CameraInfo.from(camera.getCameraInfo());int[] modes=info.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);Float distance=info.getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);boolean manual=false;if(modes!=null)for(int m:modes)if(m==android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE_OFF)manual=true;if(!manual||distance==null||distance<=0){toast("Fokus manual tidak tersedia");return;}var control=androidx.camera.camera2.interop.Camera2CameraControl.from(camera.getCameraControl());boolean enable=!infinityActive;var options=new androidx.camera.camera2.interop.CaptureRequestOptions.Builder();if(enable){focusLocked=false;if(focusButton!=null)focusButton.setText("KUNCI FOKUS JAUH");camera.getCameraControl().cancelFocusAndMetering();options.setCaptureRequestOption(android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE,android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE_OFF);options.setCaptureRequestOption(android.hardware.camera2.CaptureRequest.LENS_FOCUS_DISTANCE,0f);}button.setEnabled(false);var future=enable?control.setCaptureRequestOptions(options.build()):control.clearCaptureRequestOptions();future.addListener(()->{button.setEnabled(true);try{future.get();infinityActive=enable;button.setText(enable?"INFINITY: ON":"FOKUS INFINITY");}catch(Exception e){toast("Pengaturan fokus gagal");}},ContextCompat.getMainExecutor(this));}catch(Exception e){toast("Fokus manual tidak tersedia");}}
- void focusAt(float x,float y){if(camera==null||busy||starting||settling||infinityActive)return;x=Math.max(0,Math.min(view.getWidth()-1,x));y=Math.max(0,Math.min(view.getHeight()-1,y)); MeteringPoint point=view.getMeteringPointFactory().createPoint(x,y,0.12f); FocusMeteringAction.Builder builder=new FocusMeteringAction.Builder(point,FocusMeteringAction.FLAG_AF|FocusMeteringAction.FLAG_AE);if(focusLocked)builder.disableAutoCancel();else builder.setAutoCancelDuration(5,java.util.concurrent.TimeUnit.SECONDS);FocusMeteringAction action=builder.build();if(!camera.getCameraInfo().isFocusMeteringSupported(action)){focusLocked=false;if(focusButton!=null)focusButton.setText("KUNCI FOKUS JAUH");toast("Fokus sentuh tidak didukung");return;} final int generation=++focusGeneration; focusing=true; shot.setEnabled(false); var result=camera.getCameraControl().startFocusAndMetering(action);result.addListener(()->{if(isDestroyed()||generation!=focusGeneration)return;focusing=false;shot.setEnabled(!busy&&!settling&&recording==null);try{if(!result.get().isFocusSuccessful()){focusLocked=false;if(focusButton!=null)focusButton.setText("KUNCI FOKUS JAUH");camera.getCameraControl().cancelFocusAndMetering();toast("Fokus belum terkunci, coba lagi");}else if(focusLocked)toast("Fokus terkunci");}catch(Exception ignored){}},ContextCompat.getMainExecutor(this));}
+ void focusAt(float x,float y){if(camera==null||busy||starting||settling||infinityActive)return;x=Math.max(0,Math.min(view.getWidth()-1,x));y=Math.max(0,Math.min(view.getHeight()-1,y)); MeteringPoint point=view.getMeteringPointFactory().createPoint(x,y,appliedNative>=5f?0.08f:0.12f); FocusMeteringAction.Builder builder=new FocusMeteringAction.Builder(point,FocusMeteringAction.FLAG_AF|FocusMeteringAction.FLAG_AE);if(focusLocked)builder.disableAutoCancel();else builder.setAutoCancelDuration(5,java.util.concurrent.TimeUnit.SECONDS);FocusMeteringAction action=builder.build();if(!camera.getCameraInfo().isFocusMeteringSupported(action)){focusLocked=false;if(focusButton!=null)focusButton.setText("KUNCI FOKUS JAUH");toast("Fokus sentuh tidak didukung");return;} final int generation=++focusGeneration; focusing=true; shot.setEnabled(false); var result=camera.getCameraControl().startFocusAndMetering(action);result.addListener(()->{if(isDestroyed()||generation!=focusGeneration)return;focusing=false;shot.setEnabled(!busy&&!settling&&recording==null);try{if(!result.get().isFocusSuccessful()){focusLocked=false;if(focusButton!=null)focusButton.setText("KUNCI FOKUS JAUH");camera.getCameraControl().cancelFocusAndMetering();toast("Fokus belum terkunci, coba lagi");}else if(focusLocked)toast("Fokus terkunci");}catch(Exception ignored){}},ContextCompat.getMainExecutor(this));}
  void toggleVideo(){if(busy||starting||camera==null)return;if(recording!=null){recordButton.setEnabled(false);recording.stop();return;}if(!videoMode){if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},2);videoMode=true;recordButton.setText("● REKAM VIDEO");shot.setText("KEMBALI KE FOTO");start();return;}if(video==null||settling||zoomQueued||focusing||starting)return;if(thermalStatus()>=PowerManager.THERMAL_STATUS_SEVERE){toast("Perangkat panas. Tunggu sebelum merekam.");return;}video.setTargetRotation(view.getDisplay().getRotation());try{shot.setEnabled(false);ContentValues values=new ContentValues();values.put(MediaStore.Video.Media.DISPLAY_NAME,"STD_"+System.currentTimeMillis()+".mp4");values.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");values.put(MediaStore.Video.Media.RELATIVE_PATH,"Movies/IING STD Zoom");MediaStoreOutputOptions output=new MediaStoreOutputOptions.Builder(getContentResolver(),MediaStore.Video.Media.EXTERNAL_CONTENT_URI).setContentValues(values).build();PendingRecording pending=video.getOutput().prepareRecording(this,output);if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)pending=pending.withAudioEnabled();recording=pending.start(ContextCompat.getMainExecutor(this),event->{if(event instanceof VideoRecordEvent.Finalize){recording=null;if(isDestroyed())return;shot.setEnabled(true);recordButton.setEnabled(true);recordButton.setText("● REKAM VIDEO");toast(((VideoRecordEvent.Finalize)event).hasError()?"Video gagal: "+((VideoRecordEvent.Finalize)event).getError():"Video tersimpan");}});recordButton.setText("■ STOP VIDEO");}catch(Exception e){recording=null;shot.setEnabled(true);recordButton.setEnabled(true);recordButton.setText("● REKAM VIDEO");toast("Rekam gagal: "+e.getMessage());}}
  void shoot(){
    if(busy||starting||camera==null||recording!=null||focusing)return;
@@ -316,8 +347,8 @@ public class MainActivity extends ComponentActivity {
    StringBuilder report=new StringBuilder();
    if(camera!=null){
      report.append(resolutionLabel.getText()).append("\n");
-     report.append(stabilization).append("\nZoom aplikasi: ").append(minZoom)
-         .append("–").append(maxZoom).append("×\n\n");
+     report.append(stabilization).append("\nZoom Camera2 aktif: ").append(minZoom)
+         .append("–").append(maxZoom).append("×\n").append(captureDiagnostics).append("\n\n");
    }
    try{
      var manager=getSystemService(android.hardware.camera2.CameraManager.class);
@@ -352,7 +383,11 @@ public class MainActivity extends ComponentActivity {
          }
          if(android.os.Build.VERSION.SDK_INT>=31){
            var maximum=ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION);
-           if(maximum!=null)appendSizes(report,"JPEG mode sensor maksimum",maximum.getOutputSizes(ImageFormat.JPEG));
+           report.append("Sensor maksimum: ").append(ch.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE_MAXIMUM_RESOLUTION)).append("\n");
+           if(maximum!=null){
+             appendSizes(report,"JPEG mode sensor maksimum",maximum.getOutputSizes(ImageFormat.JPEG));
+             appendSizes(report,"Preview mode sensor maksimum",maximum.getOutputSizes(SurfaceTexture.class));
+           }
          }
        }catch(Exception error){report.append("Diagnostik terbatas: ").append(error.getMessage()).append("\n");}
        report.append("\n");
