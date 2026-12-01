@@ -1,15 +1,14 @@
 # Status proyek — 1 Desember 2026
 
-Versi 0.2 untuk uji fisik Redmi Note 13 Pro Plus. Cadangan versi 0.1 ada di branch `backup-before-camera2` pada commit `62cb3ca5b4be3c74325c923e7284d8aa80971053`.
+## Versi 0.3 untuk uji Redmi Note 13 Pro Plus
 
-Versi lama membesarkan PreviewView setelah batas CameraX dan menerapkan sharpening GPU pada hasil pembesaran tersebut. Foto memakai beberapa bitmap dan inferensi opsional. Pemrosesan foto itu tidak meningkatkan detail yang terlihat langsung dalam preview.
+Cadangan 0.2: branch `backup-camera-0.2`, commit `9bea6418d4865721e60d3f96c069ffcbb9ed9a5a`.
 
-- Zoom hanya melalui Camera2 melalui CameraX. Slider logaritmik dan pinch menggabungkan permintaan tiap 32 ms. Batas aplikasi 8× atau batas kamera jika lebih rendah. Rasio ini masih dapat melibatkan crop digital yang dilakukan hardware atau HAL.
-- Preview menampilkan seluruh frame dengan FIT_CENTER. Pilihan kamera menggunakan ID yang bisa dibuka CameraX. Diagnostik Camera2 memuat kamera fisik yang dilaporkan, sensor, rentang zoom dan ukuran stream.
-- Preview atau video meminta stabilisasi yang didukung. OIS diminta jika mode elektronik yang sesuai tidak tersedia, dan sesi mencoba konfigurasi standar jika kombinasi pilihan gagal dibuka.
-- Foto ditulis langsung sebagai JPEG ke MediaStore. Resolusi standar memprioritaskan sekitar 12 MP dan resolusi maksimum kompatibel bisa dipilih. Video memprioritaskan FHD dengan HD jika status termal minimal moderat ketika sesi dibuka. Perekaman baru ditahan jika status termal parah. Perlindungan termal Android tetap aktif.
-- Tap fokus, kunci fokus tengah, fokus infinity jika didukung, lampu, dan preset eksposur dipertahankan. Mode Detail lama menggunakan pemrosesan buatan dan diganti preset Siang.
+- Batas 8× sebelumnya adalah kebijakan aplikasi. Versi 0.3 menggunakan Camera2 sampai 10× jika dilaporkan tersedia. Setelah batas HAL, satu pembesaran tampilan membawa preview hingga 50×. Label menunjukkan rasio HAL yang sedang digunakan. Pembesaran tambahan hanya membantu membidik. JPEG dan MP4 memakai framing Camera2.
+- Preview foto mencari stream 4:3 sekitar 1920 × 1440 saat perangkat dingin. Saat sesi dibuka pada status termal moderat atau lebih tinggi, target sebelumnya 1440 × 1080 dipakai. Negosiasi ukuran aktual dan fallback tetap memakai CameraX. Pipeline video tetap memakai konfigurasi sebelumnya.
+- Crop pada zoom tinggi dan upscaling stream bisa membatasi detail meskipun ukuran output besar. Diagnostik mencatat ukuran sensor standar dan maksimum, daftar stream, hasil crop dan zoom Camera2, status AF/AE, ISO, waktu eksposur, noise reduction, OIS serta EIS. Hasil crop dan rasio zoom dibaca bersama karena koordinat crop bisa berubah makna saat HAL memakai CONTROL_ZOOM_RATIO.
+- Mode sensor maksimum hanya dilaporkan bila tersedia. Daftar JPEG atau preview dalam stream map maksimum saja belum membuktikan sesi preview dengan JPEG/video kompatibel di Redmi. Versi ini tidak memaksa sensor pixel mode, pengurangan noise agresif, atau sharpening. AF kontinu, eksposur otomatis dan kebijakan stabilisasi tetap memakai kamera. Area tap fokus diperkecil secara ringan pada zoom jauh dan dikonversi kembali ke koordinat preview saat pembesaran tambahan aktif.
 
 ## Verifikasi
 
-CI menjalankan tes ZoomPolicy dengan semua posisi slider, merakit APK debug dan memverifikasi tanda tangan. Uji Redmi belum dilakukan. Bandingkan preview pada 1×, 2×, 3× dan 5× dengan kamera bawaan pada objek dan cahaya yang sama. Cek fokus jauh, ganti kamera, foto, rekaman dengan audio, stabilisasi sambil berjalan dan suhu selama rekaman. Ukuran dan mode yang dilaporkan hardware dapat berbeda antarperangkat dan versi firmware.
+CI menguji batas HAL, pembesaran tunggal, koordinat fokus, semua posisi slider dan tanda tangan APK. Bandingkan preview versi 0.2, 0.3, dan Xiaomi Camera pada 2×, 5×, 8× dan 10× dengan objek dan cahaya yang sama. Simpan diagnostik 0.3 setelah fokus stabil. Ketajaman, crop aktual, kualitas noise dan stabilisasi dibanding kamera bawaan menunggu uji fisik.
