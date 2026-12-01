@@ -1,12 +1,15 @@
-# Project status — 2026-11-29
+# Status proyek — 1 Desember 2026
 
-V0.1 development, not release ready.
+Versi 0.2 untuk uji fisik Redmi Note 13 Pro Plus. Cadangan versi 0.1 ada di branch `backup-before-camera2` pada commit `62cb3ca5b4be3c74325c923e7284d8aa80971053`.
 
-Commits 333721dd68bfeae7dc227a01dd013993402e35fc and 01456b935aca91cb0c2c1d2c27177a6ffcd090f2 implement shared viewport, crop rectangle, zoom completion gating, capture lock, focus coordinate mapping, pending MediaStore writes and cleanup, executor shutdown, aiming reticle and gold controls. These are source changes, not device-tested features.
+Versi lama membesarkan PreviewView setelah batas CameraX dan menerapkan sharpening GPU pada hasil pembesaran tersebut. Foto memakai beberapa bitmap dan inferensi opsional. Pemrosesan foto itu tidak meningkatkan detail yang terlihat langsung dalam preview.
 
-CI: push workflow exists; connector only lists PR-triggered runs, so push build result and APK are unverified. See https://github.com/stdcrypto-boop/IING-STD-Super-Zoom-Camera/actions .
+- Zoom hanya melalui Camera2 melalui CameraX. Slider logaritmik dan pinch menggabungkan permintaan tiap 32 ms. Batas aplikasi 8× atau batas kamera jika lebih rendah. Rasio ini masih dapat melibatkan crop digital yang dilakukan hardware atau HAL.
+- Preview menampilkan seluruh frame dengan FIT_CENTER. Pilihan kamera menggunakan ID yang bisa dibuka CameraX. Diagnostik Camera2 memuat kamera fisik yang dilaporkan, sensor, rentang zoom dan ukuran stream.
+- Preview atau video meminta stabilisasi yang didukung. OIS diminta jika mode elektronik yang sesuai tidak tersedia, dan sesi mencoba konfigurasi standar jika kombinasi pilihan gagal dibuka.
+- Foto ditulis langsung sebagai JPEG ke MediaStore. Resolusi standar memprioritaskan sekitar 12 MP dan resolusi maksimum kompatibel bisa dipilih. Video memprioritaskan FHD dengan HD jika status termal minimal moderat ketika sesi dibuka. Perekaman baru ditahan jika status termal parah. Perlindungan termal Android tetap aktif.
+- Tap fokus, kunci fokus tengah, fokus infinity jika didukung, lampu, dan preset eksposur dipertahankan. Mode Detail lama menggunakan pemrosesan buatan dan diganti preset Siang.
 
-Next: verify compile, validate viewport after layout, verify focus touch routing and zoom failure recovery, add supported stabilization, processing, night/moon modes, mini preview, video and launcher icon. Extreme digital zoom cannot recover optical detail.
+## Verifikasi
 
-## Session 4 — 29 Nov 2026
-Source changes: d96f05a51225b1ef71e061cc86e1b1eab0cd994f (viewport readiness, startup guard, destroyed activity guard, permission feedback, zoom generation token, zoom failure recovery, crop bounds); 60a8f3a76db9ed634fe93466b1f2180201ed4e7b (bounded sharpening, spatial smoothing and gamma); d76f8e4dd319ef0efc8f895b0c8a1d15c2156526 (normal/detail/night/moon presets, exposure compensation, torch); aad53354a957952bd57b2403b2788b7510e3f05d and 3ccc23627080f1c6db1ab914e3651b3ae6c6fed1 (launcher icon and manifest). Night/moon are basic presets, not computational night capture. Processing skips images above 12 MP and tiny crops. Five source commits, push CI configured, zero verified builds: connector returned empty PR-only workflow lists for all five. No device testing. Next: verify compile, stabilize supported preview, mini preview and video; test focus routing, extreme zoom output and memory use. APK not verified.
+CI menjalankan tes ZoomPolicy dengan semua posisi slider, merakit APK debug dan memverifikasi tanda tangan. Uji Redmi belum dilakukan. Bandingkan preview pada 1×, 2×, 3× dan 5× dengan kamera bawaan pada objek dan cahaya yang sama. Cek fokus jauh, ganti kamera, foto, rekaman dengan audio, stabilisasi sambil berjalan dan suhu selama rekaman. Ukuran dan mode yang dilaporkan hardware dapat berbeda antarperangkat dan versi firmware.
