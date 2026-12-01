@@ -31,7 +31,7 @@ public class MainActivity extends ComponentActivity {
  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff101010);
  label=new TextView(this);label.setTextColor(0xffffcf70);label.setTextSize(22);label.setGravity(17);label.setText("SUPER ZOOM • 1x");label.setContentDescription("Rasio zoom kamera");root.addView(label); resolutionLabel=new TextView(this);resolutionLabel.setTextColor(0xffcccccc);resolutionLabel.setGravity(17);resolutionLabel.setText("Memeriksa resolusi kamera");root.addView(resolutionLabel);Button res=new Button(this);res.setText("RESOLUSI FOTO");LinearLayout settings=new LinearLayout(this);settings.setOrientation(1);settings.addView(res);res.setOnLongClickListener(v->{showCameraCapabilities();return true;});res.setOnClickListener(v->{if(busy||starting||videoMode)return;String[] names={"Standar (sekitar 12 MP)","Maksimum tersedia"};int[] targets={12,0};new android.app.AlertDialog.Builder(this).setTitle("Target resolusi asli").setItems(names,(d,i)->{highResolution=targets[i]==0;res.setText("RESOLUSI: "+names[i]);start();}).show();});
  FrameLayout frame=new FrameLayout(this);frame.setClipChildren(true);view=new PreviewView(this);view.setImplementationMode(PreviewView.ImplementationMode.PERFORMANCE);view.setScaleType(PreviewView.ScaleType.FIT_CENTER);view.setKeepScreenOn(true);frame.addView(view,new FrameLayout.LayoutParams(-1,-1));View cross=new View(this){final Paint reticlePaint=new Paint(3);{reticlePaint.setColor(0xaaffcf70);reticlePaint.setStrokeWidth(2);}@Override protected void onDraw(Canvas canvas){Paint p=reticlePaint;float x=getWidth()/2f,y=getHeight()/2f;canvas.drawLine(x-22,y,x-7,y,p);canvas.drawLine(x+7,y,x+22,y,p);canvas.drawLine(x,y-22,x,y-7,p);canvas.drawLine(x,y+7,x,y+22,p);}};frame.addView(cross,new FrameLayout.LayoutParams(-1,-1));root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
- slider=new SeekBar(this);slider.setMax(1000);root.addView(slider);slider.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffffcf70));slider.setThumbTintList(android.content.res.ColorStateList.valueOf(0xffffcf70));
+ slider=new SeekBar(this);slider.setMax(ZoomPolicy.STEPS);root.addView(slider);slider.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffffcf70));slider.setThumbTintList(android.content.res.ColorStateList.valueOf(0xffffcf70));
  slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar bar,int progress,boolean user){
      if(user)queueZoom(ZoomPolicy.ratio(progress,minZoom,maxZoom));
@@ -167,8 +167,8 @@ public class MainActivity extends ComponentActivity {
    zoom=ZoomPolicy.clamp(zoom,minZoom,maxZoom);
    renderZoom();
    ResolutionInfo previewResolution=preview.getResolutionInfo();
-   ResolutionInfo output=videoMode?video.getResolutionInfo():capture.getResolutionInfo();
-   resolutionLabel.setText("Preview "+dimension(previewResolution)+" · "+(videoMode?"Video ":"Foto ")+dimension(output));
+   String output=videoMode?"Mode video":"Foto "+dimension(capture.getResolutionInfo());
+   resolutionLabel.setText("Preview "+dimension(previewResolution)+" · "+output);
  }
 
  private static String dimension(ResolutionInfo info){
