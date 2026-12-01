@@ -1,7 +1,7 @@
 name: Build and verify camera APK
 on:
   push:
-    branches: [main, camera2-preview]
+    branches: [main, camera2-preview, camera-zoom-0.3]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -26,14 +26,14 @@ jobs:
       - name: Verify signed APK
         run: |
           mkdir -p verified-apk
-          cp app/build/outputs/apk/debug/app-debug.apk verified-apk/IING-STD-Super-Zoom-Camera-0.2.apk
+          cp app/build/outputs/apk/debug/app-debug.apk verified-apk/IING-STD-Super-Zoom-Camera-0.3.apk
           cd verified-apk
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           test -n "$signer"
-          "$signer" verify --verbose IING-STD-Super-Zoom-Camera-0.2.apk
-          sha256sum IING-STD-Super-Zoom-Camera-0.2.apk | tee SHA256SUMS.txt
+          "$signer" verify --verbose IING-STD-Super-Zoom-Camera-0.3.apk
+          sha256sum IING-STD-Super-Zoom-Camera-0.3.apk | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: IING-STD-Super-Zoom-Camera-0.2
+          name: IING-STD-Super-Zoom-Camera-0.3
           path: verified-apk/
           if-no-files-found: error
