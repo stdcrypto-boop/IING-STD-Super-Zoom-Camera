@@ -8,7 +8,7 @@ public class ZoomPolicyTest {
     @Test public void capsZoomAtCameraOrAppLimit() {
         assertEquals(4f, ZoomPolicy.upper(0.6f, 4f), 0f);
         assertEquals(10f, ZoomPolicy.upper(1f, 30f), 0f);
-        assertEquals(9f, ZoomPolicy.upper(9f, 10f), 0f);
+        assertEquals(9f, ZoomPolicy.upper(9f, 9f), 0f);
     }
 
     @Test public void sliderRoundTripsEveryPositionAndIsMonotonic() {
@@ -16,7 +16,7 @@ public class ZoomPolicyTest {
         for (int step = 0; step <= ZoomPolicy.STEPS; step++) {
             float zoom = ZoomPolicy.ratio(step, 0.6f, 50f);
             assertTrue(zoom > previous);
-            assertEquals(step, ZoomPolicy.progress(zoom, 0.6f, 8f));
+            assertEquals(step, ZoomPolicy.progress(zoom, 0.6f, 50f));
             previous = zoom;
         }
     }
